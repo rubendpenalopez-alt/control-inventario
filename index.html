@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Inventario</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background-color: #f4f6f8;
+            color: #333;
+        }
+
+        header {
+            background-color: #1f4e78;
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 32px;
+        }
+
+        header p {
+            margin-top: 10px;
+            font-size: 16px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        .menu {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.10);
+        }
+
+        .card h2 {
+            color: #1f4e78;
+        }
+
+        .card p {
+            color: #666;
+        }
+
+        button {
+            background-color: #1f4e78;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background-color: #163a5c;
+        }
+
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #777;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>CONTROL DE INVENTARIO</h1>
+        <p>Gestión y seguimiento de herramientas</p>
+    </header>
+
+    <div class="container">
+
+        <div class="menu">
+
+            <div class="card">
+                <h2>🚐 Móviles</h2>
+                <p>Consultar el inventario asignado a cada móvil.</p>
+                <button>Ingresar</button>
+            </div>
+
+            <div class="card">
+                <h2>🛠️ Herramientas</h2>
+                <p>Consultar y controlar las herramientas disponibles.</p>
+                <button>Ingresar</button>
+            </div>
+
+            <div class="card">
+                <h2>👤 Responsables</h2>
+                <p>Consultar los responsables de cada inventario.</p>
+                <button>Ingresar</button>
+            </div>
+
+            <div class="card">
+                <h2>📊 Reportes</h2>
+                <p>Consultar el estado y cumplimiento del inventario.</p>
+                <button>Ingresar</button>
+            </div>
+
+        </div>
+
+    </div>
+
+    <footer>
+        Sistema de Control de Inventario
+    </footer>
