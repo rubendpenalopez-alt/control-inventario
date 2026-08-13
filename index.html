@@ -1050,10 +1050,9 @@ function iniciarInventario(){
 }
 
 function estadoFila(requerido, inv, req){
-    if(!requerido) return ['Sin iniciar','sin-iniciar'];
+    if(!requerido) return ['Sin inventario','sin-iniciar'];
     if(requerido === 'N/A') return ['N/A','na'];
-    if(requerido === 'No') return ['No requerido','na'];
-    if(inv === '') return ['Sin iniciar','sin-iniciar'];
+    if(inv === '') return ['Sin inventario','sin-iniciar'];
 
     const n=Number(inv);
     const r=Number(req);
@@ -1085,7 +1084,6 @@ function renderTabla(){
                 <select onchange="actualizarRequerido(${i},this.value)">
                     <option value="">Seleccione...</option>
                     <option value="Sí" ${f.requerido==='Sí'?'selected':''}>Sí</option>
-                    <option value="No" ${f.requerido==='No'?'selected':''}>No</option>
                     <option value="N/A" ${f.requerido==='N/A'?'selected':''}>N/A</option>
                 </select>
             </td>
@@ -1097,12 +1095,12 @@ function renderTabla(){
                     min="0"
                     step="1"
                     value="${f.inventario}"
-                    ${f.requerido==='No' || f.requerido==='N/A'?'disabled':''}
+                    ${f.requerido==='N/A'?'disabled':''}
                     oninput="actualizarInventario(${i},this.value)"
                 >
             </td>
             <td>
-                <span id="estado-${i}" class="badge sin-iniciar">Sin iniciar</span>
+                <span id="estado-${i}" class="badge sin-iniciar">Sin inventario</span>
             </td>
         `;
         tbody.appendChild(tr);
@@ -1114,7 +1112,7 @@ function renderTabla(){
 function actualizarRequerido(i,value){
     filasActuales[i].requerido=value;
 
-    if(value==='No' || value==='N/A'){
+    if(value==='N/A'){
         filasActuales[i].inventario='';
     }
 
@@ -1159,13 +1157,13 @@ function actualizarResumen(){
         : 0;
 
     const seleccionadas=filasActuales.filter(
-        f=>f.requerido==='Sí' || f.requerido==='No' || f.requerido==='N/A'
+        f=>f.requerido==='Sí' || f.requerido==='N/A'
     ).length;
 
-    let estado='Sin iniciar';
+    let estado='Sin inventario';
 
     if(seleccionadas===0){
-        estado='Sin iniciar';
+        estado='Sin inventario';
     }else if(incompletas>0){
         estado='Incompleto';
     }else if(aplicables.length>0){
