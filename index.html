@@ -29,11 +29,13 @@ button{border:0;border-radius:8px;padding:12px 18px;font-weight:700;cursor:point
 table{width:100%;border-collapse:collapse;min-width:850px}
 th,td{padding:10px;border-bottom:1px solid #e1e7ec;text-align:left;vertical-align:middle}
 th{background:#1f4e78;color:#fff;position:sticky;top:0}
-td input{max-width:110px;padding:8px}
+td input,td select{max-width:130px;padding:8px}
 .badge{display:inline-block;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700}
 .sin-iniciar{background:#dbeafe;color:#1d4ed8}
-.en-gestion{background:#fef3c7;color:#92400e}
+.incompleto{background:#fef3c7;color:#92400e}
 .completado{background:#dcfce7;color:#166534}
+.incompleto{background:#fee2e2;color:#991b1b}
+.na{background:#e5e7eb;color:#475569}
 .no-cumple{background:#fee2e2;color:#991b1b}
 .category{background:#eaf1f7;font-weight:700;color:#1f4e78}
 .note{font-size:13px;color:#64748b;margin-top:8px}
@@ -79,8 +81,8 @@ td input{max-width:110px;padding:8px}
 <div id="inventarioCard" class="card hidden">
 <h2 id="tituloInventario">Inventario</h2>
 <div class="summary">
-<div class="metric">Requeridos<strong id="mReq">0</strong></div>
-<div class="metric">Registrados<strong id="mInv">0</strong></div>
+<div class="metric">Aplicables<strong id="mReq">0</strong></div>
+<div class="metric">Inventarios registrados<strong id="mInv">0</strong></div>
 <div class="metric">Cumplimiento<strong id="mPct">0%</strong></div>
 <div class="metric">Estado general<strong id="mEstado">Sin iniciar</strong></div>
 </div>
@@ -1039,7 +1041,7 @@ function iniciarInventario(){
         return;
     }
 
-    filasActuales = INVENTARIOS[tipo].map(x => ({...x, inventario:''}));
+    filasActuales = INVENTARIOS[tipo].map(x => ({...x, requerido:'', inventario:''}));
     document.getElementById('inventarioCard').classList.remove('hidden');
     document.getElementById('tituloInventario').textContent =
         `Inventario — Móvil ${numero} — ${tipo}`;
@@ -1047,61 +1049,131 @@ function iniciarInventario(){
     actualizarResumen();
 }
 
-function estadoFila(inv, req){
+function estadoFila(requerido, inv, req){
+    if(!requerido) return ['Sin iniciar','sin-iniciar'];
+    if(requerido === 'N/A') return ['N/A','na'];
+    if(requerido === 'No') return ['No requerido','na'];
     if(inv === '') return ['Sin iniciar','sin-iniciar'];
-    const n = Number(inv);
-    if(!Number.isFinite(n) || n < 0) return ['No se cumple','no-cumple'];
-    if(n >= Number(req)) return ['Completado','completado'];
-    if(n > 0) return ['En gestión','en-gestion'];
-    return ['No se cumple','no-cumple'];
+
+    const n=Number(inv);
+    const r=Number(req);
+
+    if(!Number.isFinite(n) || n < 0) return ['Incompleto','incompleto'];
+    if(n >= r) return ['Completado','completado'];
+    return ['Incompleto','incompleto'];
 }
 
 function renderTabla(){
-    const tbody = document.getElementById('tablaInventario');
-    tbody.innerHTML = '';
-    let categoriaAnterior = '';
-    filasActuales.forEach((f,i) => {
+    const tbody=document.getElementById('tablaInventario');
+    tbody.innerHTML='';
+    let categoriaAnterior='';
+
+    filasActuales.forEach((f,i)=>{
         if(f.categoria !== categoriaAnterior){
             const trCat=document.createElement('tr');
-            trCat.innerHTML=`<td class="category" colspan="6">${f.categoria}</td>`;
+            trCat.innerHTML=`<td class="category" colspan="7">${f.categoria}</td>`;
             tbody.appendChild(trCat);
             categoriaAnterior=f.categoria;
         }
+
         const tr=document.createElement('tr');
         tr.innerHTML=`
             <td>${f.categoria}</td>
             <td>${f.item}</td>
             <td>${f.herramienta}</td>
+            <td>
+                <select onchange="actualizarRequerido(${i},this.value)">
+                    <option value="">Seleccione...</option>
+                    <option value="Sí" ${f.requerido==='Sí'?'selected':''}>Sí</option>
+                    <option value="No" ${f.requerido==='No'?'selected':''}>No</option>
+                    <option value="N/A" ${f.requerido==='N/A'?'selected':''}>N/A</option>
+                </select>
+            </td>
             <td>${f.cantidad}</td>
-            <td><input type="number" min="0" step="1" value="${f.inventario}" oninput="actualizarFila(${i},this.value)"></td>
-            <td><span id="estado-${i}" class="badge sin-iniciar">Sin iniciar</span></td>
+            <td>
+                <input
+                    id="inventario-${i}"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value="${f.inventario}"
+                    ${f.requerido==='No' || f.requerido==='N/A'?'disabled':''}
+                    oninput="actualizarInventario(${i},this.value)"
+                >
+            </td>
+            <td>
+                <span id="estado-${i}" class="badge sin-iniciar">Sin iniciar</span>
+            </td>
         `;
         tbody.appendChild(tr);
     });
+
+    filasActuales.forEach((f,i)=>actualizarEstadoVisual(i));
 }
 
-function actualizarFila(i,value){
-    filasActuales[i].inventario=value;
-    const [txt,clase]=estadoFila(value,filasActuales[i].cantidad);
-    const badge=document.getElementById(`estado-${i}`);
-    badge.textContent=txt;
-    badge.className=`badge ${clase}`;
+function actualizarRequerido(i,value){
+    filasActuales[i].requerido=value;
+
+    if(value==='No' || value==='N/A'){
+        filasActuales[i].inventario='';
+    }
+
+    renderTabla();
     actualizarResumen();
 }
 
-function actualizarResumen(){
-    const req=filasActuales.reduce((s,f)=>s+Number(f.cantidad||0),0);
-    const inv=filasActuales.reduce((s,f)=>s+(f.inventario===''?0:Number(f.inventario)||0),0);
-    const iniciadas=filasActuales.filter(f=>f.inventario!=='').length;
-    const pct=req ? Math.min(100,(inv/req)*100) : 0;
-    let estado='Sin iniciar';
-    if(iniciadas===0) estado='Sin iniciar';
-    else if(inv>=req) estado='Completado';
-    else if(inv>0) estado='En gestión';
-    else estado='No se cumple';
+function actualizarInventario(i,value){
+    filasActuales[i].inventario=value;
+    actualizarEstadoVisual(i);
+    actualizarResumen();
+}
 
-    document.getElementById('mReq').textContent=req;
-    document.getElementById('mInv').textContent=inv;
+function actualizarEstadoVisual(i){
+    const f=filasActuales[i];
+    const [txt,clase]=estadoFila(f.requerido,f.inventario,f.cantidad);
+    const badge=document.getElementById(`estado-${i}`);
+
+    if(badge){
+        badge.textContent=txt;
+        badge.className=`badge ${clase}`;
+    }
+}
+
+function actualizarResumen(){
+    const aplicables=filasActuales.filter(f=>f.requerido==='Sí');
+    const inventariosRegistrados=aplicables.filter(f=>f.inventario!=='').length;
+    const incompletas=aplicables.filter(
+        f=>f.inventario==='' || Number(f.inventario)<Number(f.cantidad)
+    ).length;
+
+    const totalRequerido=aplicables.reduce(
+        (s,f)=>s+Number(f.cantidad||0),0
+    );
+
+    const totalInventario=aplicables.reduce(
+        (s,f)=>s+(f.inventario===''?0:Number(f.inventario)||0),0
+    );
+
+    const pct=totalRequerido
+        ? Math.min(100,(totalInventario/totalRequerido)*100)
+        : 0;
+
+    const seleccionadas=filasActuales.filter(
+        f=>f.requerido==='Sí' || f.requerido==='No' || f.requerido==='N/A'
+    ).length;
+
+    let estado='Sin iniciar';
+
+    if(seleccionadas===0){
+        estado='Sin iniciar';
+    }else if(incompletas>0){
+        estado='Incompleto';
+    }else if(aplicables.length>0){
+        estado='Completado';
+    }
+
+    document.getElementById('mReq').textContent=aplicables.length;
+    document.getElementById('mInv').textContent=inventariosRegistrados;
     document.getElementById('mPct').textContent=pct.toFixed(1)+'%';
     document.getElementById('mEstado').textContent=estado;
     document.getElementById('progressBar').style.width=pct+'%';
