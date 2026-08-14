@@ -37,6 +37,15 @@ td input,td select{max-width:130px;padding:8px}
 .incompleto{background:#fee2e2;color:#991b1b}
 .na{background:#e5e7eb;color:#475569}
 .no-cumple{background:#fee2e2;color:#991b1b}
+.evidence{min-width:190px}
+.evidence-info{font-size:11px;color:#64748b;margin-bottom:6px}
+.photo-actions{display:flex;gap:6px;flex-wrap:wrap}
+.photo-btn{background:#e7edf2;color:#243447;padding:7px 9px;font-size:12px}
+.photo-grid{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.photo-item{position:relative}
+.photo-thumb{width:58px;height:58px;object-fit:cover;border-radius:7px;border:1px solid #cbd5df;display:block}
+.photo-remove{position:absolute;top:-5px;right:-5px;width:20px;height:20px;border-radius:50%;padding:0;background:#991b1b;color:#fff;font-size:12px;line-height:20px}
+.photo-ok{font-size:11px;color:#166534;font-weight:700;margin-top:5px}
 .category{background:#eaf1f7;font-weight:700;color:#1f4e78}
 .note{font-size:13px;color:#64748b;margin-top:8px}
 @media(max-width:800px){.form-grid,.summary{grid-template-columns:1fr}}
@@ -84,7 +93,7 @@ td input,td select{max-width:130px;padding:8px}
 <div class="metric">Aplicables<strong id="mReq">0</strong></div>
 <div class="metric">Inventarios registrados<strong id="mInv">0</strong></div>
 <div class="metric">Cumplimiento<strong id="mPct">0%</strong></div>
-<div class="metric">Estado general<strong id="mEstado">Sin iniciar</strong></div>
+<div class="metric">Estado general<strong id="mEstado">Sin inventario</strong></div>
 </div>
 <div class="progress"><div id="progressBar" class="progress-bar"></div></div>
 
@@ -97,7 +106,7 @@ td input,td select{max-width:130px;padding:8px}
 <table>
 <thead>
 <tr>
-<th>Categoría</th><th>Ítem</th><th>Tipo de herramienta</th><th>Requerido</th><th>Inventario</th><th>Estado</th>
+<th>Categoría</th><th>Ítem</th><th>Tipo de herramienta</th><th>Requerido</th><th>Cantidad requerida</th><th>Cantidad encontrada</th><th>Estado</th><th>Evidencia</th>
 </tr>
 </thead>
 <tbody id="tablaInventario"></tbody>
@@ -1041,7 +1050,7 @@ function iniciarInventario(){
         return;
     }
 
-    filasActuales = INVENTARIOS[tipo].map(x => ({...x, requerido:'', inventario:''}));
+    filasActuales = INVENTARIOS[tipo].map(x => ({...x, requerido:'', inventario:'', fotos:[]}));
     document.getElementById('inventarioCard').classList.remove('hidden');
     document.getElementById('tituloInventario').textContent =
         `Inventario — Móvil ${numero} — ${tipo}`;
@@ -1049,7 +1058,11 @@ function iniciarInventario(){
     actualizarResumen();
 }
 
-function estadoFila(requerido, inv, req){
+function fotosRequeridas(f){
+    return f.categoria === 'EQUIPOS DE MEDICIÓN' ? 2 : 1;
+}
+
+function estadoFila(requerido, inv, req, fotos, f){
     if(!requerido) return ['Sin inventario','sin-iniciar'];
     if(requerido === 'N/A') return ['N/A','na'];
     if(inv === '') return ['Sin inventario','sin-iniciar'];
@@ -1058,8 +1071,12 @@ function estadoFila(requerido, inv, req){
     const r=Number(req);
 
     if(!Number.isFinite(n) || n < 0) return ['Incompleto','incompleto'];
-    if(n >= r) return ['Completado','completado'];
-    return ['Incompleto','incompleto'];
+    if(n < r) return ['Incompleto','incompleto'];
+
+    const necesarias=fotosRequeridas(f);
+    if(!fotos || fotos.length < necesarias) return ['Incompleto','incompleto'];
+
+    return ['Completado','completado'];
 }
 
 function renderTabla(){
@@ -1070,10 +1087,16 @@ function renderTabla(){
     filasActuales.forEach((f,i)=>{
         if(f.categoria !== categoriaAnterior){
             const trCat=document.createElement('tr');
-            trCat.innerHTML=`<td class="category" colspan="7">${f.categoria}</td>`;
+            trCat.innerHTML=`<td class="category" colspan="8">${f.categoria}</td>`;
             tbody.appendChild(trCat);
             categoriaAnterior=f.categoria;
         }
+
+        const necesarias=fotosRequeridas(f);
+        const puedeAdjuntar=f.requerido==='Sí' && f.inventario!=='' && Number(f.inventario)>0;
+        const textoFotos=f.requerido==='N/A'
+            ? 'No aplica'
+            : `${fotosActualesCount(f)}/${necesarias} foto${necesarias>1?'s':''}`;
 
         const tr=document.createElement('tr');
         tr.innerHTML=`
@@ -1102,11 +1125,132 @@ function renderTabla(){
             <td>
                 <span id="estado-${i}" class="badge sin-iniciar">Sin inventario</span>
             </td>
+            <td class="evidence">
+                <div class="evidence-info">
+                    ${f.requerido==='N/A'
+                        ? 'No aplica'
+                        : (necesarias===2
+                            ? 'Equipo: 2 fotos (equipo + serial)'
+                            : '1 foto de evidencia')}
+                </div>
+                <div class="photo-actions">
+                    <button type="button" class="photo-btn"
+                        ${puedeAdjuntar?'':'disabled'}
+                        onclick="abrirFotos(${i})">📷 Agregar evidencia</button>
+                </div>
+                <input id="foto-${i}" type="file" accept="image/*" capture="environment"
+                    ${puedeAdjuntar?'':'disabled'} style="display:none"
+                    onchange="procesarFoto(${i},this.files[0])">
+                <div id="fotos-${i}" class="photo-grid"></div>
+                <div id="fotoInfo-${i}" class="photo-ok">${textoFotos}</div>
+            </td>
         `;
         tbody.appendChild(tr);
     });
 
-    filasActuales.forEach((f,i)=>actualizarEstadoVisual(i));
+    filasActuales.forEach((f,i)=>{
+        actualizarEstadoVisual(i);
+        renderFotos(i);
+    });
+}
+
+function fotosActualesCount(i){
+    return (filasActuales[i] && Array.isArray(filasActuales[i].fotos))
+        ? filasActuales[i].fotos.length
+        : 0;
+}
+
+function abrirFotos(i){
+    const input=document.getElementById(`foto-${i}`);
+    if(input) input.click();
+}
+
+function procesarFoto(i,file){
+    if(!file) return;
+
+    const f=filasActuales[i];
+    const limite=fotosRequeridas(f);
+
+    if(!f.fotos) f.fotos=[];
+
+    if(f.fotos.length >= limite){
+        alert(`Esta herramienta permite ${limite} foto${limite>1?'s':''} de evidencia.`);
+        return;
+    }
+
+    const reader=new FileReader();
+
+    reader.onload=function(e){
+        const img=new Image();
+
+        img.onload=function(){
+            const max=1280;
+            let w=img.width;
+            let h=img.height;
+
+            if(w>max || h>max){
+                const escala=Math.min(max/w,max/h);
+                w=Math.round(w*escala);
+                h=Math.round(h*escala);
+            }
+
+            const canvas=document.createElement('canvas');
+            canvas.width=w;
+            canvas.height=h;
+
+            const ctx=canvas.getContext('2d');
+            ctx.drawImage(img,0,0,w,h);
+
+            const dataUrl=canvas.toDataURL('image/jpeg',0.78);
+            f.fotos.push(dataUrl);
+
+            renderFotos(i);
+            actualizarEstadoVisual(i);
+            actualizarResumen();
+
+            const input=document.getElementById(`foto-${i}`);
+            if(input) input.value='';
+        };
+
+        img.src=e.target.result;
+    };
+
+    reader.readAsDataURL(file);
+}
+
+function eliminarFoto(i,j){
+    filasActuales[i].fotos.splice(j,1);
+    renderFotos(i);
+    actualizarEstadoVisual(i);
+    actualizarResumen();
+}
+
+function renderFotos(i){
+    const f=filasActuales[i];
+    const cont=document.getElementById(`fotos-${i}`);
+    const info=document.getElementById(`fotoInfo-${i}`);
+
+    if(!cont || !info) return;
+
+    cont.innerHTML='';
+
+    (f.fotos || []).forEach((foto,j)=>{
+        const div=document.createElement('div');
+        div.className='photo-item';
+        div.innerHTML=`
+            <img class="photo-thumb" src="${foto}" alt="Evidencia ${j+1}">
+            <button type="button" class="photo-remove" title="Eliminar foto"
+                onclick="eliminarFoto(${i},${j})">×</button>
+        `;
+        cont.appendChild(div);
+    });
+
+    const necesarias=fotosRequeridas(f);
+    if(f.requerido==='N/A'){
+        info.textContent='No aplica';
+    }else{
+        info.textContent=`${(f.fotos||[]).length}/${necesarias} foto${necesarias>1?'s':''}`;
+    }
 }
 
 function actualizarRequerido(i,value){
@@ -1114,6 +1258,7 @@ function actualizarRequerido(i,value){
 
     if(value==='N/A'){
         filasActuales[i].inventario='';
+        filasActuales[i].fotos=[];
     }
 
     renderTabla();
@@ -1122,13 +1267,18 @@ function actualizarRequerido(i,value){
 
 function actualizarInventario(i,value){
     filasActuales[i].inventario=value;
-    actualizarEstadoVisual(i);
+
+    if(value!=='' && Number(value)===0){
+        filasActuales[i].fotos=[];
+    }
+
+    renderTabla();
     actualizarResumen();
 }
 
 function actualizarEstadoVisual(i){
     const f=filasActuales[i];
-    const [txt,clase]=estadoFila(f.requerido,f.inventario,f.cantidad);
+    const [txt,clase]=estadoFila(f.requerido,f.inventario,f.cantidad,f.fotos || [],f);
     const badge=document.getElementById(`estado-${i}`);
 
     if(badge){
@@ -1188,12 +1338,17 @@ function guardarLocal(){
         fecha:new Date().toISOString(),
         inventario:filasActuales
     };
-    localStorage.setItem('inventario_'+numero,JSON.stringify(registro));
-    alert('Avance guardado en este navegador. Más adelante conectaremos el sistema a un almacenamiento central.');
+
+    try{
+        localStorage.setItem('inventario_'+numero,JSON.stringify(registro));
+        alert('Avance guardado en este navegador, incluyendo las evidencias fotográficas. Más adelante conectaremos el sistema a SharePoint para almacenamiento corporativo.');
+    }catch(error){
+        alert('No fue posible guardar el inventario completo en este navegador. Las fotografías pueden superar el espacio disponible del almacenamiento local. El inventario sigue en pantalla y posteriormente lo conectaremos a SharePoint.');
+    }
 }
 
 function limpiarInventario(){
-    filasActuales.forEach(f=>f.inventario='');
+    filasActuales.forEach(f=>{f.inventario='';f.fotos=[];});
     renderTabla();
     actualizarResumen();
 }
